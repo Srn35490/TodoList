@@ -17,6 +17,9 @@ import RegisterPage from "./pages/RegisterPage";
 
 import TasksPage from "./pages/TasksPage";
 
+import { useParams } from "react-router-dom";
+import TaskDetailPage from "./pages/TaskDetailPage";
+
 export default function App() {
 
   const {
@@ -81,14 +84,26 @@ export default function App() {
         element={<RegisterPage />}
       />
 
-      <Route element={<ProtectedRoute />}>
+      
+    <Route element={<ProtectedRoute />}>
 
-        <Route
-          path="/tasks"
-          element={<TasksPage />}
-        />
+      <Route
+        path="/tasks"
+        element={<TasksPage />}
+      />
 
-      </Route>
+      <Route
+        path="/tasks/new"
+        element={<TaskDetailPage key="new" />}
+      />
+
+      <Route
+        path="/tasks/:id"
+        element={<EditTaskRoute />}
+      />
+
+    </Route>
+
 
       <Route
         path="*"
@@ -97,4 +112,10 @@ export default function App() {
 
     </Routes>
   );
+}
+
+function EditTaskRoute() {
+  const { id } = useParams();
+
+  return <TaskDetailPage key={id} />;
 }

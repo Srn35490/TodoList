@@ -7,7 +7,9 @@ import {
   ClipboardList,
   LoaderCircle,
   CheckCircle2,
-  Circle
+  Circle,
+  Plus,
+  ChevronRight
 } from "lucide-react";
 
 import { useAuth } from "../hooks/useAuth";
@@ -17,6 +19,8 @@ import { ApiError } from "../services/api";
 import { getTasks } from "../services/task.service";
 
 import type { Task } from "../types/task";
+
+import { Link } from "react-router-dom";
 
 export default function TasksPage() {
 
@@ -148,14 +152,41 @@ export default function TasksPage() {
 
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
 
-        <h1 className="text-3xl font-bold text-slate-900">
+        {/* <h1 className="text-3xl font-bold text-slate-900">
           My tasks
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
           Welcome, {user?.name}.
           Manage your daily tasks in one place.
+        </p> */}
+
+
+    <div className="flex flex-wrap items-center justify-between gap-4">
+
+    <div>
+
+        <h1 className="text-3xl font-bold text-slate-900">
+        My tasks
+        </h1>
+
+        <p className="mt-2 text-sm text-slate-500">
+        Welcome, {user?.name}.
+        Manage your daily tasks in one place.
         </p>
+
+    </div>
+
+    <Link
+        to="/tasks/new"
+        className="btn-primary"
+    >
+        <Plus size={18} />
+        New task
+    </Link>
+
+    </div>
+
 
         <div className="my-6 grid grid-cols-2 gap-4">
 
@@ -220,9 +251,19 @@ export default function TasksPage() {
                 No tasks yet
               </h2>
 
-              <p className="mt-2 text-sm text-slate-500">
-                Your tasks will appear here.
-              </p>
+              
+                <p className="mt-2 text-sm text-slate-500">
+                Create your first task to get started.
+                </p>
+
+                <Link
+                to="/tasks/new"
+                className="btn-primary mt-5"
+                >
+                <Plus size={18} />
+                Create your first task
+                </Link>
+
 
             </div>
 
@@ -230,50 +271,73 @@ export default function TasksPage() {
 
             <ul className="divide-y divide-slate-100">
 
-              {tasks.map((task) => (
+              
+                {tasks.map((task) => (
 
-                <li
-                  key={task.id}
-                  className="flex items-center gap-3 p-4"
-                >
+                <li key={task.id}>
 
-                  {task.status === "COMPLETED" ? (
+                    <Link
+                    to={`/tasks/${task.id}`}
+                    className="flex items-center gap-3 p-4 transition hover:bg-slate-50"
+                    >
 
-                    <CheckCircle2
-                      size={22}
-                      className="shrink-0 text-green-600"
-                    />
+                    {task.status === "COMPLETED" ? (
 
-                  ) : (
+                        <CheckCircle2
+                        size={22}
+                        className="shrink-0 text-green-600"
+                        />
 
-                    <Circle
-                      size={22}
-                      className="shrink-0 text-slate-400"
-                    />
+                    ) : (
 
-                  )}
+                        <Circle
+                        size={22}
+                        className="shrink-0 text-slate-400"
+                        />
 
-                  <div className="min-w-0 flex-1">
-
-                    <p className="break-words font-medium text-slate-800">
-                      {task.title}
-                    </p>
-
-                    {task.description && (
-                      <p className="mt-1 truncate text-sm text-slate-500">
-                        {task.description}
-                      </p>
                     )}
 
-                  </div>
+                    <div className="min-w-0 flex-1">
 
-                  <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
-                    {task.priority}
-                  </span>
+                        <p className={`break-words font-medium ${
+                        task.status === "COMPLETED"
+                            ? "text-slate-400 line-through"
+                            : "text-slate-800"
+                        }`}>
+                        {task.title}
+                        </p>
+
+                        {task.description && (
+
+                        <p className="mt-1 truncate text-sm text-slate-500">
+                            {task.description}
+                        </p>
+
+                        )}
+
+                    </div>
+
+                    <span className={`rounded-md px-2 py-1 text-xs font-medium ${
+                        task.priority === "HIGH"
+                        ? "bg-red-50 text-red-700"
+                        : task.priority === "MEDIUM"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-slate-100 text-slate-600"
+                    }`}>
+                        {task.priority}
+                    </span>
+
+                    <ChevronRight
+                        size={18}
+                        className="shrink-0 text-slate-400"
+                    />
+
+                    </Link>
 
                 </li>
 
-              ))}
+                ))}
+
 
             </ul>
 
