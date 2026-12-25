@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { prisma } from "./config/database";
 import helmet from "helmet";
 import authRoutes from "./routes/auth.routes";
+import taskRoutes from "./routes/task.routes";
 import { errorHandler } from "./middleware/error.middleware";
 const app = express();
 app.disable("x-powered-by");
@@ -33,6 +34,7 @@ app.get("/api/ready", async (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/tasks", taskRoutes);
 
 app.use((_req, res) => {
     res.status(404).json({
