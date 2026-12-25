@@ -8,7 +8,9 @@ import type {
 import {
   createTaskSchema,
   updateTaskSchema,
-  taskIdSchema
+  taskIdSchema,
+  taskQuerySchema,
+  reorderTasksSchema
 } from "../schemas/task.schema";
 
 import * as taskService from "../services/task.service";
@@ -48,16 +50,23 @@ export const createTask = async (
   }
 };
 
+
 export const getTasks = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
+
   try {
     const userId = getAuthenticatedUserId(req);
 
+    const filters = taskQuerySchema.parse(
+      req.query
+    );
+
     const tasks = await taskService.getTasks(
-      userId
+      userId,
+      filters
     );
 
     res.status(200).json({ tasks });
@@ -66,6 +75,7 @@ export const getTasks = async (
     next(error);
   }
 };
+
 
 export const getTaskById = async (
   req: Request,
@@ -146,4 +156,31 @@ export const deleteTask = async (
     next(error);
   }
 };
+
+
+export const reorderTasks = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+
+  try {
+    const userId = getAuthenticatedUserId(req);
+
+    const { taskIds } = reorderTasksSchema.parse(
+      req.body
+    );
+
+    const tasks = await taskService.reorderTasks(
+      userId,
+      taskIds
+    );
+
+    res.status(200).json({ tasks });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
 

@@ -639,6 +639,322 @@ describe("DELETE /api/tasks/:id", () => {
 
 
 
+describe("GET /api/tasks - search and filtering", () => {
+
+  it("should search tasks by title regardless of case", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks").send({
+      title: "Complete Project Documentation"
+    }).expect(201);
+
+    await agent.post("/api/tasks").send({
+      title: "Buy groceries"
+    }).expect(201);
+
+    const response = await agent
+      .get("/api/tasks")
+      .query({ search: "PROJECT" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toHaveLength(1);
+    expect(response.body.tasks[0].title)
+      .toBe("Complete Project Documentation");
+  });
+
+  it("should search tasks by description", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks").send({
+      title: "Documentation",
+      description: "Write deployment instructions"
+    }).expect(201);
+
+    const response = await agent
+      .get("/api/tasks")
+      .query({ search: "deployment" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toHaveLength(1);
+  });
+
+  it("should return an empty list when no tasks match", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks")
+      .send(testTask)
+      .expect(201);
+
+    const response = await agent
+      .get("/api/tasks")
+      .query({ search: "nonexistent-keyword" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toEqual([]);
+  });
+
+  it("should filter tasks by status", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks").send({
+      title: "Pending task",
+      status: "PENDING"
+    }).expect(201);
+
+    await agent.post("/api/tasks").send({
+      title: "Completed task",
+      status: "COMPLETED"
+    }).expect(201);
+
+    const response = await agent
+      .get("/api/tasks")
+      .query({ status: "COMPLETED" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toHaveLength(1);
+    expect(response.body.tasks[0].status)
+      .toBe("COMPLETED");
+  });
+
+  it("should combine search and status filters", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks").send({
+      title: "Project documentation",
+      status: "COMPLETED"
+    }).expect(201);
+
+    await agent.post("/api/tasks").send({
+      title: "Project testing",
+      status: "PENDING"
+    }).expect(201);
+
+    const response = await agent
+      .get("/api/tasks")
+      .query({
+        search: "project",
+        status: "PENDING"
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toHaveLength(1);
+    expect(response.body.tasks[0].title)
+      .toBe("Project testing");
+  });
+
+  it("should reject an invalid status filter", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const response = await agent
+      .get("/api/tasks")
+      .query({ status: "INVALID" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should not expose another user's matching tasks", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks").send({
+      title: "Private project"
+    }).expect(201);
+
+    const secondAgent = request.agent(app);
+
+    await secondAgent.post("/api/auth/register").send({
+      name: "Second User",
+      email: "second@example.com",
+      password: "SecurePassword123!"
+    }).expect(201);
+
+    const response = await secondAgent
+      .get("/api/tasks")
+      .query({ search: "project" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toEqual([]);
+  });
+
+});
+
+
+describe("PATCH /api/tasks/reorder", () => {
+
+  it("should reorder tasks and persist their positions", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const first = await agent.post("/api/tasks")
+      .send({ title: "First task" })
+      .expect(201);
+
+    const second = await agent.post("/api/tasks")
+      .send({ title: "Second task" })
+      .expect(201);
+
+    const third = await agent.post("/api/tasks")
+      .send({ title: "Third task" })
+      .expect(201);
+
+    const taskIds = [
+      third.body.task.id,
+      first.body.task.id,
+      second.body.task.id
+    ];
+
+    const response = await agent
+      .patch("/api/tasks/reorder")
+      .send({ taskIds });
+
+    expect(response.status).toBe(200);
+
+    expect(
+      response.body.tasks.map(
+        (task: { id: string }) => task.id
+      )
+    ).toEqual(taskIds);
+
+    // Retrieve tasks again to verify persistence
+    const retrieved = await agent
+      .get("/api/tasks")
+      .expect(200);
+
+    expect(
+      retrieved.body.tasks.map(
+        (task: { id: string }) => task.id
+      )
+    ).toEqual(taskIds);
+
+    expect(
+      retrieved.body.tasks.map(
+        (task: { position: number }) => task.position
+      )
+    ).toEqual([0, 1, 2]);
+  });
+
+  it("should reject duplicate task IDs", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const created = await agent.post("/api/tasks")
+      .send(testTask)
+      .expect(201);
+
+    const taskId = created.body.task.id;
+
+    const response = await agent
+      .patch("/api/tasks/reorder")
+      .send({
+        taskIds: [taskId, taskId]
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject invalid task IDs", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const response = await agent
+      .patch("/api/tasks/reorder")
+      .send({
+        taskIds: ["invalid-id"]
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject an incomplete task list", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const first = await agent.post("/api/tasks")
+      .send({ title: "First task" })
+      .expect(201);
+
+    await agent.post("/api/tasks")
+      .send({ title: "Second task" })
+      .expect(201);
+
+    const response = await agent
+      .patch("/api/tasks/reorder")
+      .send({
+        taskIds: [first.body.task.id]
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject nonexistent task IDs", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    await agent.post("/api/tasks")
+      .send(testTask)
+      .expect(201);
+
+    const response = await agent
+      .patch("/api/tasks/reorder")
+      .send({
+        taskIds: [
+          "550e8400-e29b-41d4-a716-446655440000"
+        ]
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should prevent reordering another user's tasks", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const created = await agent.post("/api/tasks")
+      .send(testTask)
+      .expect(201);
+
+    const secondAgent = request.agent(app);
+
+    await secondAgent.post("/api/auth/register").send({
+      name: "Second User",
+      email: "second@example.com",
+      password: "SecurePassword123!"
+    }).expect(201);
+
+    await secondAgent.post("/api/tasks")
+      .send({ title: "Second user's task" })
+      .expect(201);
+
+    const response = await secondAgent
+      .patch("/api/tasks/reorder")
+      .send({
+        taskIds: [created.body.task.id]
+      });
+
+    expect(response.status).toBe(400);
+
+    const original = await agent
+      .get(`/api/tasks/${created.body.task.id}`)
+      .expect(200);
+
+    expect(original.body.task.position).toBe(0);
+  });
+
+  it("should reject unauthenticated reordering", async () => {
+    const response = await request(app)
+      .patch("/api/tasks/reorder")
+      .send({ taskIds: [] });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("should accept an empty list when the user has no tasks", async () => {
+    const { agent } = await createAuthenticatedAgent();
+
+    const response = await agent
+      .patch("/api/tasks/reorder")
+      .send({ taskIds: [] });
+
+    expect(response.status).toBe(200);
+    expect(response.body.tasks).toEqual([]);
+  });
+
+});
+
+
 });
 
 

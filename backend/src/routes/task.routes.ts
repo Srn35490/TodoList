@@ -10,7 +10,8 @@ import {
   getTasks,
   getTaskById,
   updateTask,
-  deleteTask
+  deleteTask, 
+  reorderTasks
 } from "../controllers/task.controller";
 
 const router = Router();
@@ -20,6 +21,8 @@ router.use(requireAuth);
 router.post("/", createTask);
 
 router.get("/", getTasks);
+
+router.patch("/reorder", reorderTasks);
 
 router.get("/:id", getTaskById);
 

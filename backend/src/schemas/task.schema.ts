@@ -78,3 +78,38 @@ export type UpdateTaskInput = z.infer<
 >;
 
 
+export const taskQuerySchema = z.object({
+
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional(),
+
+  status: taskStatusSchema.optional()
+
+}).strict();
+
+export type TaskQueryInput = z.infer<
+  typeof taskQuerySchema
+>;
+
+
+export const reorderTasksSchema = z.object({
+
+  taskIds: z
+    .array(taskIdSchema)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      {
+        message: "Duplicate task IDs are not allowed"
+      }
+    )
+
+}).strict();
+
+export type ReorderTasksInput = z.infer<
+  typeof reorderTasksSchema
+>;
+
+
