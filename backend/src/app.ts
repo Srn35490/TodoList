@@ -3,9 +3,12 @@ import cors from "cors";
 import { env } from "./config/env";
 import cookieParser from "cookie-parser";
 import { prisma } from "./config/database";
-
+import helmet from "helmet";
+import authRoutes from "./routes/auth.routes";
+import { errorHandler } from "./middleware/error.middleware";
 const app = express();
 app.disable("x-powered-by");
+app.use(helmet());
 app.use(
     cors({
         origin: env.FRONTEND_URL,
@@ -29,10 +32,14 @@ app.get("/api/ready", async (_req, res) => {
     }
 });
 
+app.use("/api/auth", authRoutes);
+
 app.use((_req, res) => {
     res.status(404).json({
         message: "Resource not found"
     });
 });
+
+app.use(errorHandler);
 
 export default app;
