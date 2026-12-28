@@ -13,14 +13,12 @@ export const requireAuth = (
     next: NextFunction
 ) : void => {
     const token = req.cookies?.access_token;
-    console.log(token);
     if (typeof token !== "string" || !token){
         next(new AppError(401, "Authentication required"));
         return;
     }
     try{
         req.userId = verifyToken(token);
-        console.log(req.userId);
     }catch{
         next(new AppError(401, "Invalid or expired authentication error"));
         return;
