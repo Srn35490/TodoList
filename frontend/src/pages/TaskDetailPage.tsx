@@ -267,7 +267,7 @@ export default function TaskDetailPage() {
   return (
     <main className="min-h-screen bg-slate-50">
 
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-2xl px-4 py-5 sm:px-6 sm:py-8">
 
         <Link
           to="/tasks"
@@ -277,7 +277,7 @@ export default function TaskDetailPage() {
           Back to tasks
         </Link>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-8">
 
           <h1 className="text-2xl font-bold text-slate-900">
 
@@ -488,7 +488,7 @@ export default function TaskDetailPage() {
 
               </fieldset>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+              <div className="flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
 
                 {isEditing && (
 
@@ -496,7 +496,8 @@ export default function TaskDetailPage() {
                     type="button"
                     onClick={handleDelete}
                     disabled={isBusy}
-                    className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                    // className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                    className="btn-danger w-full sm:w-auto"
                   >
 
                     {isDeleting
@@ -512,11 +513,11 @@ export default function TaskDetailPage() {
 
                 )}
 
-                <div className="ml-auto flex items-center gap-3">
+                <div className="flex w-full flex-col-reverse gap-3 sm:ml-auto sm:w-auto sm:flex-row">
 
                   <Link
                     to="/tasks"
-                    className="rounded-lg px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+                    className="btn-secondary w-full sm:w-auto"
                   >
                     Cancel
                   </Link>
@@ -524,7 +525,7 @@ export default function TaskDetailPage() {
                   <button
                     type="submit"
                     disabled={isBusy}
-                    className="btn-primary"
+                    className="btn-primary w-full sm:w-auto"
                   >
 
                     {isSaving

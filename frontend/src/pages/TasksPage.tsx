@@ -10,8 +10,29 @@ import {
   LoaderCircle,
   Plus,
   Search,
-  X
+  X,
+  GripVertical
 } from "lucide-react";
+
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors
+} from "@dnd-kit/core";
+
+import type {
+  DragEndEvent
+} from "@dnd-kit/core";
+
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  arrayMove
+} from "@dnd-kit/sortable";
 
 import { useAuth } from "../hooks/useAuth";
 
@@ -30,6 +51,20 @@ type StatusFilter = "ALL" | TaskStatus;
 
 
 export default function TasksPage() {
+
+  const sensors = useSensors(
+
+  useSensor(PointerSensor, {
+    activationConstraint: {
+      distance: 8
+    }
+  }),
+
+  useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates
+  })
+
+);
 
   const {
     user,
@@ -62,6 +97,18 @@ export default function TasksPage() {
     useState(false);
 
   const [currentTime, setCurrentTime] = useState(()=> Date.now());
+
+  const [isReordering, setIsReordering] =
+  useState(false);
+
+  const [isDragging, setIsDragging] =
+  useState(false);
+
+  const isInteractionLocked =
+  isDragging ||
+  isReordering ||
+  isLoggingOut ||
+  updatingTaskId !== null;
 
   // Refresh the current time for overdue task indicators
   useEffect(() => {
@@ -185,7 +232,14 @@ export default function TasksPage() {
   // Complete or reopen a task
   async function handleToggleComplete(task: Task) {
 
-    if (updatingTaskId !== null) return;
+    if (
+      updatingTaskId !== null ||
+      isReordering ||
+      isDragging ||
+      isLoggingOut
+    ) {
+      return;
+    }
 
     const nextStatus: TaskStatus =
       task.status === "COMPLETED"
@@ -276,6 +330,105 @@ export default function TasksPage() {
     normalizedSearch.length > 0 ||
     statusFilter !== "ALL";
 
+  const reorderDisabled =
+  hasActiveFilters ||
+  isLoading ||
+  loadFailed ||
+  isReordering ||
+  isLoggingOut ||
+  updatingTaskId !== null ||
+  tasks.length < 2;
+
+
+async function handleDragEnd(event: DragEndEvent) {
+
+  setIsDragging(false);
+
+  const { active, over } = event;
+
+  // Ignore invalid or unavailable drag operations
+  if (
+    reorderDisabled ||
+    !over ||
+    active.id === over.id
+  ) {
+    return;
+  }
+
+  // Find the original and target positions
+  const oldIndex = tasks.findIndex(
+    (task) => task.id === active.id
+  );
+
+  const newIndex = tasks.findIndex(
+    (task) => task.id === over.id
+  );
+
+  // Ensure both tasks exist
+  if (oldIndex === -1 || newIndex === -1) {
+    return;
+  }
+
+  // Preserve the previous order for rollback
+  const previousTasks = tasks;
+
+  // Calculate the new task order
+  const reorderedTasks = arrayMove(
+    tasks,
+    oldIndex,
+    newIndex
+  ).map((task, position) => ({
+    ...task,
+    position
+  }));
+
+  setError("");
+  setIsReordering(true);
+
+  // Optimistically display the new order
+  setTasks(reorderedTasks);
+
+  try {
+
+    // Extract task IDs in their new order
+    const taskIds = reorderedTasks.map(
+      (task) => task.id
+    );
+
+    // Persist the order in PostgreSQL
+    const response =
+      await taskService.reorderTasks(taskIds);
+
+    // Synchronize with the authoritative server response
+    setTasks(response.tasks);
+
+  } catch (error) {
+
+    // Restore the previous order on failure
+    setTasks(previousTasks);
+
+    if (
+      error instanceof ApiError &&
+      error.status === 401
+    ) {
+      await refreshSession();
+      return;
+    }
+
+    setError(
+      error instanceof Error
+        ? error.message
+        : "Unable to save task order."
+    );
+
+  } finally {
+
+    setIsReordering(false);
+
+  }
+}
+
+
   function clearFilters() {
     setSearch("");
     setStatusFilter("ALL");
@@ -307,6 +460,17 @@ export default function TasksPage() {
   return (
     <div className="min-h-screen bg-slate-50">
 
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only
+          focus:absolute focus:left-4 focus:top-4
+          focus:z-50 focus:rounded-lg
+          focus:bg-blue-600 focus:px-4
+          focus:py-3 focus:text-white"
+      >
+        Skip to main content
+      </a>
+
       {/* Navigation header */}
       <header className="border-b border-slate-200 bg-white">
 
@@ -321,7 +485,7 @@ export default function TasksPage() {
               className="h-7 w-7 text-blue-600"
             />
 
-            <span className="text-xl font-bold">
+            <span className="text-lg font-bold sm:text-xl">
               TodoList
             </span>
 
@@ -336,9 +500,8 @@ export default function TasksPage() {
             <button
               type="button"
               onClick={handleLogout}
-              disabled={isLoggingOut}
-              className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-60"
-            >
+              disabled={isInteractionLocked}
+              className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60">
 
               {isLoggingOut
                 ? <LoaderCircle
@@ -357,14 +520,19 @@ export default function TasksPage() {
 
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      {/* <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6"> */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8" 
+      >
 
         {/* Dashboard heading */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
           <div className="min-w-0">
 
-            <h1 className="text-3xl font-bold text-slate-900">
+            <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
               My tasks
             </h1>
 
@@ -377,36 +545,45 @@ export default function TasksPage() {
 
           <Link
             to="/tasks/new"
-            className="btn-primary"
+            aria-disabled={isInteractionLocked}
+            tabIndex={isInteractionLocked ? -1 : undefined}
+            onClick={(event) => {
+              if (isInteractionLocked) {
+                event.preventDefault();
+              }
+            }}
+            className={`btn-primary w-full sm:w-auto ${
+              isInteractionLocked
+                ? "pointer-events-none opacity-60"
+                : ""
+            }`}
           >
-            <Plus size={18} />
+            <Plus size={18} aria-hidden="true" />
             New task
           </Link>
 
         </div>
 
         {/* Dashboard statistics */}
-        <div className="my-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="my-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
 
           {statistics.map((stat) => (
 
             <div
               key={stat.label}
-              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+              className="min-w-0 rounded-xl border
+                border-slate-200 bg-white p-3
+                shadow-sm sm:p-5"
             >
-
-              <p className="text-sm text-slate-500">
+              <p className="text-xs font-medium text-slate-500 sm:text-sm">
                 {stat.label}
               </p>
 
-              <p className={`mt-2 text-3xl font-bold ${stat.color}`}>
-
+              <p className={`mt-2 text-2xl font-bold tabular-nums sm:text-3xl ${stat.color}`}>
                 {isLoading || loadFailed
                   ? "—"
                   : stat.value}
-
               </p>
-
             </div>
 
           ))}
@@ -441,7 +618,7 @@ export default function TasksPage() {
         )}
 
         {/* Search and filtering */}
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
 
           <div className="relative flex-1">
 
@@ -459,7 +636,7 @@ export default function TasksPage() {
               onChange={(event) =>
                 setSearch(event.target.value)
               }
-              className="form-input mt-0 pl-10"
+              className="form-input mt-0 min-h-11 pl-10"
               maxLength={200}
             />
 
@@ -473,7 +650,7 @@ export default function TasksPage() {
                 event.target.value as StatusFilter
               )
             }
-            className="form-input mt-0 sm:w-44"
+            className="form-input mt-0 min-h-11 sm:w-44"
           >
 
             <option value="ALL">
@@ -499,9 +676,10 @@ export default function TasksPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="flex items-center justify-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+              disabled={isDragging || isReordering}
+              className="btn-secondary shrink-0"
             >
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
               Clear
             </button>
 
@@ -520,6 +698,54 @@ export default function TasksPage() {
           </p>
 
         )}
+
+
+        {!isLoading &&
+          !loadFailed &&
+          tasks.length > 1 && (
+
+            <div
+              aria-live="polite"
+              className="mb-3 flex items-center gap-2 text-xs text-slate-500"
+            >
+
+              {isReordering ? (
+
+                <>
+                  <LoaderCircle
+                    size={15}
+                    className="animate-spin text-blue-600"
+                  />
+
+                  <span>Saving task order...</span>
+                </>
+
+              ) : hasActiveFilters ? (
+
+                <>
+                  <GripVertical size={16} />
+
+                  <span>
+                    Clear search and filters to reorder tasks.
+                  </span>
+                </>
+
+              ) : (
+
+                <>
+                  <GripVertical size={16} />
+
+                  <span>
+                    Drag tasks using the handle to change their order.
+                  </span>
+                </>
+
+              )}
+
+            </div>
+
+        )}
+
 
         {/* Task list */}
         <section
@@ -616,26 +842,68 @@ export default function TasksPage() {
 
           ) : (
 
-            <ul className="divide-y divide-slate-100">
+            // <ul className="divide-y divide-slate-100">
 
-              {filteredTasks.map((task) => (
+            //   {filteredTasks.map((task) => (
 
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  isUpdating={
-                    updatingTaskId === task.id
-                  }
-                  disabled={updatingTaskId !== null}
-                  currentTime={currentTime}
-                  onToggleComplete={
-                    handleToggleComplete
-                  }
-                />
+            //     <TaskRow
+            //       key={task.id}
+            //       task={task}
+            //       isUpdating={
+            //         updatingTaskId === task.id
+            //       }
+            //       disabled={updatingTaskId !== null}
+            //       currentTime={currentTime}
+            //       onToggleComplete={
+            //         handleToggleComplete
+            //       }
+            //     />
 
-              ))}
+            //   ))}
 
-            </ul>
+            // </ul>
+
+
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={() => setIsDragging(true)}
+      onDragCancel={() => setIsDragging(false)}
+      onDragEnd={handleDragEnd}
+    >
+
+      <SortableContext
+        items={filteredTasks.map((task) => task.id)}
+        strategy={verticalListSortingStrategy}
+      >
+
+        <ul className="divide-y divide-slate-100">
+
+          {filteredTasks.map((task) => (
+
+            <TaskRow
+              key={task.id}
+              task={task}
+              isUpdating={updatingTaskId === task.id}
+              disabled={
+                updatingTaskId !== null ||
+                isReordering ||
+                isDragging ||
+                isLoggingOut
+              }
+              reorderDisabled={reorderDisabled}
+              currentTime={currentTime}
+              onToggleComplete={handleToggleComplete}
+            />
+
+          ))}
+
+        </ul>
+
+      </SortableContext>
+
+    </DndContext>
+
 
           )}
 

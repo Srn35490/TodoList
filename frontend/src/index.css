@@ -6,10 +6,11 @@
     BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   color: #0f172a;
-  background: #f8fafc;
+  background-color: #f8fafc;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -28,8 +29,24 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
   cursor: not-allowed;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background-color: #dbeafe;
+  color: #1e3a8a;
 }
 
 @layer components {
@@ -39,21 +56,52 @@ button:disabled {
   }
 
   .form-input {
-    @apply mt-1.5 w-full rounded-lg border
-      border-slate-300 bg-white px-3.5 py-3
-      text-sm text-slate-900 outline-none
-      transition placeholder:text-slate-400
-      focus:border-blue-500 focus:ring-2
-      focus:ring-blue-100;
+    @apply mt-1.5 w-full rounded-lg
+      border border-slate-300 bg-white
+      px-3.5 py-3 text-base text-slate-900
+      outline-none transition
+      placeholder:text-slate-400
+      focus:border-blue-500
+      focus:ring-2 focus:ring-blue-100
+      disabled:bg-slate-100
+      disabled:opacity-70
+      sm:text-sm;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center
-      gap-2 rounded-lg bg-blue-600 px-4 py-3
-      text-sm font-semibold text-white transition
-      hover:bg-blue-700 focus-visible:outline-2
+    @apply inline-flex min-h-11 items-center
+      justify-center gap-2 rounded-lg
+      bg-blue-600 px-4 py-3
+      text-sm font-semibold text-white
+      transition hover:bg-blue-700
+      focus-visible:outline-2
       focus-visible:outline-offset-2
       focus-visible:outline-blue-600
+      disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center
+      justify-center gap-2 rounded-lg
+      border border-slate-300 bg-white
+      px-4 py-3 text-sm font-medium
+      text-slate-700 transition
+      hover:bg-slate-50
+      focus-visible:outline-2
+      focus-visible:outline-offset-2
+      focus-visible:outline-blue-600
+      disabled:opacity-60;
+  }
+
+  .btn-danger {
+    @apply inline-flex min-h-11 items-center
+      justify-center gap-2 rounded-lg
+      px-4 py-3 text-sm font-medium
+      text-red-700 transition
+      hover:bg-red-50
+      focus-visible:outline-2
+      focus-visible:outline-offset-2
+      focus-visible:outline-red-600
       disabled:opacity-60;
   }
 
@@ -61,4 +109,17 @@ button:disabled {
     @apply rounded-lg border border-red-200
       bg-red-50 p-3 text-sm text-red-700;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
 }
