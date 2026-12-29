@@ -27,7 +27,7 @@ const COOKIE_NAME = "access_token";
 const cookieOptions: CookieOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
-  sameSite: "strict",
+  sameSite: "strict" as const,
   path: "/"
 };
 
